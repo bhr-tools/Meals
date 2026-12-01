@@ -88,7 +88,7 @@ def run(p):
     # Playwright has no AZERTY layout: send the key event the browser would.
     page.evaluate("document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'é', bubbles: true }))")
     expect(page.locator(".view-title")).to_have_text("Recipes")
-    page.keyboard.press("&")
+    page.evaluate("document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '&', bubbles: true }))")
     expect(page.locator(".view-title")).to_have_text("Plan")
     page.screenshot(path=f"{OUT}/plan.png")
 

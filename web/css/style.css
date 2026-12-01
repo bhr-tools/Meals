@@ -26,10 +26,9 @@
 .picker-empty { padding: 14px 12px; color: var(--text-dim); font-size: 0.86rem; }
 
 /* ==========================================================================
-   Status bar, FAB, toast
+   Status bar
    ========================================================================== */
 
-.fab { display: none; }
 
 .statusbar {
   display: flex;
@@ -273,24 +272,7 @@ details.notes[open] > summary { margin-bottom: 6px; }
   .header-actions .button.primary { background: var(--accent); color: var(--on-accent); }
   .header-actions .button .icon { display: none; }
   .header-actions .button.desktop-only { display: none; }
-  .fab:not([hidden]) {
-    position: fixed;
-    right: 20px;
-    bottom: calc(var(--tabbar-h) + 16px + env(safe-area-inset-bottom));
-    z-index: 950;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 56px;
-    height: 56px;
-    border-radius: 50%;
-    background: var(--accent);
-    color: var(--on-accent);
-    box-shadow: var(--shadow);
-  }
-  .fab .icon svg { width: 24px; height: 24px; stroke-width: 2.5; }
-  .fab:active { transform: scale(0.94); }
-  body.has-modal .fab { display: none; }
+  .key-hint { display: none; }
   body.has-fab .page { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 90px); }
 
   /* Inset grouped lists: the day, aisle or recipe list is a rounded card, its

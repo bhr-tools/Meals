@@ -31,7 +31,7 @@ export function recipesView(app) {
     }));
     listEl.replaceChildren(...(rows.length
       ? rows.map((r) => r.el)
-      : [h('div', { class: 'empty-list' }, app.state.recipes.length ? 'No recipe matches.' : 'No recipes yet. Press a to add one.')]));
+      : [h('div', { class: 'empty-list' }, ...(app.state.recipes.length ? ['No recipe matches.'] : ['No recipes yet.', h('span', { class: 'key-hint' }, ' Press a to add one.')]))]));
     return rows;
   }
 
