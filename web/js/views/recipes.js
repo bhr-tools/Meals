@@ -40,8 +40,10 @@ export function recipesView(app) {
     hints: [[['j', 'k'], 'move'], [['a'], 'new'], [['Enter'], 'open'], [['e'], 'edit'], [['/'], 'search']],
 
     actions() {
-      return [h('button', { type: 'button', class: 'button primary', onclick: () => editRecipe(app, null) }, icon('plus'), 'New recipe')];
+      return [h('button', { type: 'button', class: 'button primary desktop-only', onclick: () => editRecipe(app, null) }, icon('plus'), 'New recipe')];
     },
+
+    fab: { label: 'New recipe', run: () => editRecipe(app, null) },
 
     render() {
       searchInput = h('input', { type: 'search', class: 'input', placeholder: 'Search by name or ingredient', value: query, autocomplete: 'off' });

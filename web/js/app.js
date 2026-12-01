@@ -51,6 +51,7 @@ class App {
 
   async boot() {
     $('brand').append(icon('brand'), 'Meals');
+    $('fab').append(icon('plus'));
     this.buildNav();
     onUnauthorized(() => this.showLogin());
     if (!this.keys) this.keys = initKeys({ table: () => this.keyTable(), helpTitle: 'Keyboard shortcuts' });
@@ -241,6 +242,15 @@ class App {
     $('view-title').textContent = view.title;
     $('view-title').append(view.subtitle ? h('span', { class: 'view-sub' }, view.subtitle()) : '');
     clear($('header-actions')).append(...view.actions());
+    // Phone: the view's + is a round button at the bottom right (D7).
+    const fab = $('fab');
+    fab.hidden = !view.fab;
+    document.body.classList.toggle('has-fab', Boolean(view.fab));
+    if (view.fab) {
+      fab.title = view.fab.label;
+      fab.setAttribute('aria-label', view.fab.label);
+      fab.onclick = view.fab.run;
+    }
     const { el, rows } = view.render();
     clear($('content')).append(el);
     this.setRows(rows);
