@@ -79,10 +79,17 @@ def run(p):
     # ? lists the keys of the view, from its table.
     page.keyboard.press("?")
     expect(page.locator(".modal.help")).to_contain_text("Clear the slot")
+    # Tabs are the digit keys as typed on AZERTY, and shown so.
+    expect(page.locator(".modal.help")).to_contain_text('&é"')
     page.wait_for_timeout(300)
     page.screenshot(path=f"{OUT}/help.png")
     page.keyboard.press("Escape")
     expect(page.locator(".modal.help")).to_have_count(0)
+    # Playwright has no AZERTY layout: send the key event the browser would.
+    page.evaluate("document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'é', bubbles: true }))")
+    expect(page.locator(".view-title")).to_have_text("Recipes")
+    page.keyboard.press("&")
+    expect(page.locator(".view-title")).to_have_text("Plan")
     page.screenshot(path=f"{OUT}/plan.png")
 
     # A planned recipe opens to be read: steps become a numbered list; e edits it,
