@@ -133,8 +133,11 @@ def run(p):
     names = lambda: page.locator(".aisle-name").all_inner_texts()
     before = names()
     grip = page.locator(".aisle-row").nth(1).locator(".drag-handle").bounding_box()
-    dest = page.locator(".aisle-row").nth(4).bounding_box()
     page.mouse.move(grip["x"] + 8, grip["y"] + 8); page.mouse.down()
+    # The dragged aisle leaves the list (as in Todoist): aim once it is out.
+    page.mouse.move(grip["x"] + 8, grip["y"] + 16, steps=3)
+    expect(page.locator(".aisle-row.drag-source")).to_have_count(1)
+    dest = page.locator(".aisle-row").nth(4).bounding_box()
     page.mouse.move(grip["x"] + 8, dest["y"] + dest["height"] - 4, steps=10); page.mouse.up()
     expect(page.locator(".aisle-name").nth(4)).to_have_text(before[1])
     page.locator(".toast button", has_text="Undo").click()
