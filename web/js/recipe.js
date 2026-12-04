@@ -77,7 +77,7 @@ export function showRecipe(app, recipe, { actions = [] } = {}) {
   const draw = () => {
     titleEl.textContent = current.title;
     const ingredients = current.ingredients.length
-      ? h('ul', { class: 'recipe-ingredients' }, current.ingredients.map((i) => h('li', {}, i)))
+      ? h('ul', { class: 'recipe-ingredients', style: { '--rows': Math.ceil(current.ingredients.length / 2) } }, current.ingredients.map((i) => h('li', {}, i)))
       : h('p', { class: 'recipe-empty' }, 'No ingredients.');
     const notes = current.notes?.trim()
       ? h('section', {}, h('h3', { class: 'recipe-heading' }, 'Notes'), h('div', { class: 'recipe-notes' }, renderNotes(current.notes)))
