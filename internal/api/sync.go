@@ -144,6 +144,7 @@ func (a *API) dispatch(op offline.Op) error {
 		var x struct {
 			ID   string `json:"id"`
 			Name string `json:"name"`
+			Key  string `json:"key"` // a built-in aisle brought back (undo)
 		}
 		if err := args(op, &x); err != nil {
 			return err
@@ -153,7 +154,7 @@ func (a *API) dispatch(op offline.Op) error {
 				return err
 			}
 		}
-		_, err := s.CreateAisle(x.ID, x.Name)
+		_, err := s.CreateAisle(x.ID, x.Name, x.Key)
 		return err
 	case "aisle.rename":
 		var x struct {

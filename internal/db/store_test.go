@@ -301,7 +301,7 @@ func TestAislesGroupingAndOverrides(t *testing.T) {
 	}
 
 	// A user choice beats the dictionary and is remembered.
-	custom, err := s.CreateAisle("", "Butcher")
+	custom, err := s.CreateAisle("", "Butcher", "")
 	must(t, err)
 	must(t, s.SetIngredientAisle("Poulet", custom.ID))
 	if got := groupOf("poulet"); got != "Butcher" {
@@ -472,11 +472,31 @@ func TestClientIDs(t *testing.T) {
 	if _, err := s.CreateRecipe(RecipeInput{ID: "x", Title: "Soup"}); !isInvalid(err) {
 		t.Fatalf("bad id: err = %v, want a validation error", err)
 	}
-	if a, err := s.CreateAisle("", "Butcher"); err != nil || a.ID == "" {
+	if a, err := s.CreateAisle("", "Butcher", ""); err != nil || a.ID == "" {
 		t.Fatalf("CreateAisle without id: %+v, %v", a, err)
 	}
 	must(t, s.AddExtra("", "Piles"))
 	if err := s.AddExtra("x", "Piles 2"); !isInvalid(err) {
 		t.Fatalf("bad extra id: err = %v", err)
+	}
+}
+
+// A deleted built-in aisle comes back with its key (undo), once only.
+func TestCreateAisleWithKey(t *testing.T) {
+	s := newStore(t)
+	if err := s.DeleteAisle("bakery"); err != nil {
+		t.Fatal(err)
+	}
+	a, err := s.CreateAisle("bakery", "Bakery", "bakery")
+	if err != nil || a.Key != "bakery" {
+		t.Fatalf("%+v %v", a, err)
+	}
+	if _, err := s.CreateAisle("", "Bread", "bakery"); err == nil {
+		t.Fatal("second aisle with the same key accepted")
+	}
+	for _, key := range []string{"other", "nope"} {
+		if _, err := s.CreateAisle("", "X", key); err == nil {
+			t.Fatalf("key %q accepted", key)
+		}
 	}
 }

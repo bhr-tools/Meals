@@ -84,7 +84,7 @@ export const api = {
   },
   aisles: {
     list: () => local((s) => listAisles(s)),
-    create: (name, aisleId = newId()) => change('aisle.create', { id: aisleId, name }),
+    create: (name, aisleId = newId(), key = '') => change('aisle.create', key ? { id: aisleId, name, key } : { id: aisleId, name }),
     rename: (aisleId, name) => change('aisle.rename', { id: aisleId, name }),
     remove: (aisleId) => change('aisle.delete', { id: aisleId }),
     reorder: (ids) => change('aisle.reorder', { ids }),

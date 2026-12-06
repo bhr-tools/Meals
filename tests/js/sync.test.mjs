@@ -190,6 +190,12 @@ test('aisles: create before Other, rename, reorder, delete', () => {
   assert.deepEqual(listAisles(s).map((a) => a.id), ['produce', 'pantry', uid(5), 'other']);
   assert.deepEqual(listAisles(s)[0], { id: 'produce', key: 'produce', name: 'Produce' });
   assert.deepEqual(listAisles(s)[2], { id: uid(5), name: 'Butcher shop' }); // no key
+  // The undo of a built-in aisle's delete brings its key back, once only.
+  apply(s, 'aisle.delete', { id: 'pantry' });
+  assert.deepEqual(apply(s, 'aisle.create', { id: 'pantry', name: 'Pantry', key: 'pantry' }), { id: 'pantry', name: 'Pantry' });
+  assert.equal(s.aisles.find((x) => x.id === 'pantry').key, 'pantry');
+  assert.throws(() => apply(s, 'aisle.create', { id: uid(9), name: 'P2', key: 'pantry' }), /already exists/);
+  apply(s, 'aisle.reorder', { ids: ['produce', 'pantry', uid(5), 'other'] });
   assert.deepEqual(s.aisles.map((a) => a.position), [0, 1, 2, 3]);
   apply(s, 'aisle.rename', { id: 'produce', name: 'Veg' });
   apply(s, 'aisle.reorder', { ids: ['other', 'produce', 'pantry', uid(5)] });

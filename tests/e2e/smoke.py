@@ -238,9 +238,12 @@ def run(p):
     expect(page.locator(".aisle-row", has_text="Deli")).to_have_count(0)
     undo()
     expect(page.locator(".aisle-row", has_text="Deli")).to_have_count(1)
+    # A built-in aisle comes back too, with its key (no confirmation).
     page.locator(".aisle-row", has_text="Produce").get_by_title("Delete").click()
-    expect(page.locator(".modal.dialog")).to_be_visible()  # a built-in aisle cannot come back: it asks
-    page.get_by_role("button", name="Cancel").click()
+    expect(page.locator(".modal.dialog")).to_have_count(0)
+    expect(page.locator(".aisle-row", has_text="Produce")).to_have_count(0)
+    undo()
+    expect(page.locator(".aisle-row", has_text="Produce")).to_have_count(1)
     page.locator(".modal.aisles").get_by_role("button", name="Done").click()
 
     # Phone layout: bottom tabs, full-screen dialog.

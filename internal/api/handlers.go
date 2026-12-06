@@ -198,7 +198,7 @@ func (a *API) createAisle(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &req) {
 		return
 	}
-	aisle, err := a.store.CreateAisle("", req.Name)
+	aisle, err := a.store.CreateAisle("", req.Name, "")
 	if err != nil {
 		fail(w, r, err)
 		return

@@ -3,6 +3,8 @@ package db
 import (
 	"database/sql"
 	"strings"
+
+	"github.com/bhr-tools/meals/internal/aisle"
 )
 
 const maxAisleName = 40
@@ -55,17 +57,37 @@ func (s *Store) HasAisle(id string) (bool, error) {
 
 // CreateAisle adds an aisle at the end of the list, just before Other. id is
 // optional: a UUID chosen by the client.
-func (s *Store) CreateAisle(id, name string) (Aisle, error) {
+func (s *Store) CreateAisle(id, name, key string) (Aisle, error) {
 	name, err := cleanAisleName(name)
 	if err != nil {
 		return Aisle{}, err
 	}
-	id, err = clientID(id)
-	if err != nil {
-		return Aisle{}, err
+	// A built-in aisle's id is its key (store.go seeds them so).
+	if key == "" || id != key {
+		if id, err = clientID(id); err != nil {
+			return Aisle{}, err
+		}
 	}
-	a := Aisle{ID: id, Name: name}
+	// A key brings a deleted built-in aisle back with its automatic matching
+	// (the undo of a delete); it must be a dictionary key that no aisle has.
+	var dbKey any
+	if key != "" {
+		if key == OtherAisleKey || !dictionaryKey(key) {
+			return Aisle{}, invalid("Unknown aisle key")
+		}
+		dbKey = key
+	}
+	a := Aisle{ID: id, Key: key, Name: name}
 	err = s.tx(func(tx *sql.Tx) error {
+		if key != "" {
+			var n int
+			if err := tx.QueryRow(`SELECT COUNT(*) FROM aisles WHERE key = ?`, key).Scan(&n); err != nil {
+				return err
+			}
+			if n > 0 {
+				return invalid("This built-in aisle already exists")
+			}
+		}
 		var otherPos int
 		if err := tx.QueryRow(`SELECT position FROM aisles WHERE key = ?`, OtherAisleKey).Scan(&otherPos); err != nil {
 			return err
@@ -73,10 +95,20 @@ func (s *Store) CreateAisle(id, name string) (Aisle, error) {
 		if _, err := tx.Exec(`UPDATE aisles SET position = position + 1 WHERE position >= ?`, otherPos); err != nil {
 			return err
 		}
-		_, err := tx.Exec(`INSERT INTO aisles (id, key, name, position) VALUES (?, NULL, ?, ?)`, a.ID, name, otherPos)
+		_, err := tx.Exec(`INSERT INTO aisles (id, key, name, position) VALUES (?, ?, ?, ?)`, a.ID, dbKey, name, otherPos)
 		return err
 	})
 	return a, err
+}
+
+// dictionaryKey reports whether key is an aisle of the dictionary.
+func dictionaryKey(key string) bool {
+	for _, e := range aisle.Entries() {
+		if e.Key == key {
+			return true
+		}
+	}
+	return false
 }
 
 // RenameAisle renames an aisle; its dictionary key is kept.

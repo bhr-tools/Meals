@@ -228,14 +228,18 @@ const handlers = {
 
   'aisle.create'(state, a) {
     const name = cleanAisleName(a.name);
-    const id = createdId(a.id);
+    // A built-in aisle's id is its key; any other id is a new UUID.
+    const id = a.key && a.id === a.key ? String(a.id) : createdId(a.id);
     const existing = state.aisles.find((x) => x.id === id);
     if (existing) return aisleOut(existing);
+    // A key brings a built-in aisle back (the undo of its delete).
+    const key = a.key ? String(a.key) : '';
+    if (key === 'other' || (key && state.aisles.some((x) => x.key === key))) throw invalid('This built-in aisle already exists');
     // Just before Other: Other and everything after it move down.
     const other = state.aisles.find((x) => x.key === 'other');
     const position = other ? other.position : Math.max(-1, ...state.aisles.map((x) => x.position)) + 1;
     for (const x of state.aisles) if (x.position >= position) x.position += 1;
-    const aisle = { id, key: '', name, position };
+    const aisle = { id, key, name, position };
     state.aisles.push(aisle);
     state.aisles.sort((x, y) => x.position - y.position);
     return aisleOut(aisle);

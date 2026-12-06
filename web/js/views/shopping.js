@@ -129,18 +129,12 @@ export function shoppingView(app) {
       app.undoable(`Aisle renamed to “${name}”`, () => api.aisles.rename(a.id, name), () => api.aisles.rename(a.id, was), { after });
     };
     const remove = async (a) => {
-      if (a.key) {
-        // A built-in aisle keeps its automatic matching only while it exists:
-        // recreating it would not give that back, so this one is not undoable.
-        const ok = await confirmDialog('Delete aisle', `“${a.name}” is a built-in aisle. This cannot be undone: its ingredients will no longer be placed there automatically.`, { okText: 'Delete' });
-        if (ok && await app.run(() => api.aisles.remove(a.id))) await reload();
-        return;
-      }
-      // A custom aisle comes back with its place and the choices made into it.
+      // An aisle comes back with its place, the choices made into it and, for
+      // a built-in one, its key (so its automatic matching).
       const order = app.state.aisles.map((x) => x.id);
       const chosen = Object.entries(engine.state.overrides).filter(([, id]) => id === a.id).map(([norm]) => norm);
       app.undoable(`Deleted aisle “${a.name}”`, () => api.aisles.remove(a.id), async () => {
-        await api.aisles.create(a.name, a.id);
+        await api.aisles.create(a.name, a.id, a.key || '');
         await api.aisles.reorder(order);
         for (const norm of chosen) await api.shopping.setAisle(norm, a.id);
       }, { undone: `Restored aisle “${a.name}”`, after });
