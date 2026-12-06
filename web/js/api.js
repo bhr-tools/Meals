@@ -70,7 +70,7 @@ export const api = {
   },
   recipes: {
     list: () => local((s) => listRecipes(s)),
-    create: (recipe) => change('recipe.create', { ...recipe, id: newId() }),
+    create: (recipe, recipeId = newId()) => change('recipe.create', { ...recipe, id: recipeId }),
     update: (recipeId, recipe) => change('recipe.update', { ...recipe, id: recipeId }),
     remove: (recipeId) => change('recipe.delete', { id: recipeId }),
   },
@@ -84,7 +84,7 @@ export const api = {
   },
   aisles: {
     list: () => local((s) => listAisles(s)),
-    create: (name) => change('aisle.create', { id: newId(), name }),
+    create: (name, aisleId = newId()) => change('aisle.create', { id: aisleId, name }),
     rename: (aisleId, name) => change('aisle.rename', { id: aisleId, name }),
     remove: (aisleId) => change('aisle.delete', { id: aisleId }),
     reorder: (ids) => change('aisle.reorder', { ids }),

@@ -1,7 +1,7 @@
 // Plan: the next seven days, two meals each.
 
 import { h, icon } from '../dom.js';
-import { api } from '../api.js';
+import { api, engine } from '../api.js';
 import { openModal, openMenu, toast } from '/kit/js/overlay.js';
 import { dayName, shortDate, sinceLabel } from '../dates.js';
 import { showRecipe } from '../recipe.js';
@@ -17,11 +17,16 @@ export function planView(app) {
   async function validate() {
     const { plan, today } = app.state;
     if (!plan?.pending) return toast('Nothing new to validate.');
-    const res = await app.run(() => api.plan.validate(today));
-    if (!res) return;
-    await app.refresh();
-    toast(`${res.validated} ${res.validated === 1 ? 'recipe' : 'recipes'} added to the shopping list`,
-      { type: 'success', action: { label: 'View', run: () => app.go('shopping') } });
+    // What it will list, to put it back to pending on u (the same rule as the
+    // server's: pending recipes from today on).
+    const pending = Object.values(engine.state.slots)
+      .filter((x) => x.status === 'pending' && x.recipe_id && x.date >= today);
+    const n = pending.length;
+    app.undoable(`${n} ${n === 1 ? 'recipe' : 'recipes'} added to the shopping list`,
+      () => api.plan.validate(today),
+      async () => {
+        for (const x of pending) await api.plan.setRecipe(x.date, x.meal, x.recipe_id, 'pending');
+      });
   }
 
   /** Puts a previous slot back (or empties it), exactly as it was. */
@@ -52,11 +57,14 @@ export function planView(app) {
     openMenu(anchor, days.map((d) => ({
       label: `${dayName(d.date, app.state.today)}`,
       hint: shortDate(d.date),
-      run: async () => {
-        if (await app.run(() => api.plan.copyDay(date, d.date))) {
-          await app.refresh();
-          toast(`Copied to ${dayName(d.date, app.state.today)}`);
-        }
+      run: () => {
+        // The copy replaces the target day: u puts its two meals back.
+        const before = MEALS.map(([meal]) => [meal, d[meal]]);
+        app.undoable(`Copied to ${dayName(d.date, app.state.today)}`,
+          () => api.plan.copyDay(date, d.date),
+          async () => {
+            for (const [meal, slot] of before) await restore(d.date, meal, slot);
+          });
       },
     })), { title: `Copy ${dayName(date, app.state.today)} to…` });
   }
@@ -133,9 +141,9 @@ export function planView(app) {
 
     const modal = openModal({
       className: 'picker',
+      back: 'Cancel',
       body: [h('div', { class: 'picker-search' },
-        h('label', { class: 'picker-field' }, icon('search'), input),
-        h('button', { type: 'button', class: 'picker-cancel', onclick: () => modal.close() }, 'Cancel')), list],
+        h('label', { class: 'picker-field' }, icon('search'), input)), list],
     });
     compute();
     draw();

@@ -1,8 +1,8 @@
 // A recipe, shown to be read (from the plan or the recipe list) or edited.
 
 import { h, autoGrow, isTextInput } from './dom.js';
-import { api } from './api.js';
-import { openModal, topModal, isPopoverOpen, confirmDialog, toast } from '/kit/js/overlay.js';
+import { api, engine } from './api.js';
+import { openModal, topModal, isPopoverOpen } from '/kit/js/overlay.js';
 import { sinceLabel } from './dates.js';
 
 const URL_RE = /https?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]]/g;
@@ -138,22 +138,28 @@ export function editRecipe(app, recipe, { onSaved, onDeleted } = {}) {
   async function save() {
     if (!title.value.trim()) { title.focus(); return; }
     const payload = { title: title.value, ingredients: ingredients.value.split('\n'), notes: notes.value };
-    const saved = await app.run(() => (recipe ? api.recipes.update(recipe.id, payload) : api.recipes.create(payload)));
+    const saved = await app.undoable(recipe ? 'Recipe saved' : 'Recipe added',
+      () => (recipe ? api.recipes.update(recipe.id, payload) : api.recipes.create(payload)),
+      // u: an edit goes back to what it was, a new recipe goes away.
+      (done) => (recipe
+        ? api.recipes.update(recipe.id, { title: recipe.title, ingredients: recipe.ingredients, notes: recipe.notes })
+        : api.recipes.remove(done.id)));
     if (!saved) return;
     modal.close();
-    await app.refresh();
     app.select(saved.id);
     onSaved?.(saved);
-    toast(recipe ? 'Recipe saved' : 'Recipe added', { type: 'success' });
   }
+  // Deleting asks nothing: u brings the recipe back, with its meals in the plan.
   async function remove() {
-    const ok = await confirmDialog('Delete recipe', `“${recipe.title}” will also be removed from the plan.`, { okText: 'Delete' });
-    if (!ok) return;
-    if (await app.run(() => api.recipes.remove(recipe.id))) {
-      modal.close();
-      onDeleted?.();
-      await app.refresh();
-    }
+    // The meals that go with it, whatever their day, as they are now.
+    const planned = Object.values(engine.state.slots).filter((x) => x.recipe_id === recipe.id);
+    const deleted = await app.undoable(`Deleted “${recipe.title}”`, () => api.recipes.remove(recipe.id), async () => {
+      await api.recipes.create({ title: recipe.title, ingredients: recipe.ingredients, notes: recipe.notes }, recipe.id);
+      for (const x of planned) await api.plan.setRecipe(x.date, x.meal, recipe.id, x.status);
+    }, { undone: `Restored “${recipe.title}”` });
+    if (!deleted) return;
+    modal.close();
+    onDeleted?.();
   }
 
   const field = (label, control) => h('label', { class: 'field' }, h('span', { class: 'field-label' }, label), control);

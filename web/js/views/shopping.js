@@ -11,18 +11,25 @@ export function shoppingView(app) {
   const items = () => app.state.shopping.groups.flatMap((g) => g.items.map((item) => ({ item, group: g })));
   const find = (key) => items().find((x) => x.item.key === key);
 
-  /** Ticks an item at once, then tells the server; a failure reloads the truth. */
+  /**
+   * Ticks an item at once, then tells the server; a failure reloads the truth.
+   * u unticks it again (no toast: tapping the line does the same).
+   */
   async function toggle(key) {
     const found = find(key);
     if (!found) return;
     const { item, group } = found;
-    item.checked = !item.checked;
+    const { name } = item;
+    const checked = !item.checked;
+    item.checked = checked;
     const s = app.state.shopping;
-    s.remaining += item.checked ? -1 : 1;
+    s.remaining += checked ? -1 : 1;
     group.items.sort((a, b) => (a.checked - b.checked) || (a.key < b.key ? -1 : 1));
     app.render();
     app.select(key);
-    if (!(await app.run(() => api.shopping.check(item.name, item.checked)))) await app.refresh();
+    const ok = await app.undoable(`${checked ? 'Ticked' : 'Unticked'} ${name}`,
+      () => api.shopping.check(name, checked), () => api.shopping.check(name, !checked), { quiet: true });
+    if (!ok) await app.refresh();
   }
 
   async function addItem(name) {
@@ -43,20 +50,20 @@ export function shoppingView(app) {
     const found = find(key);
     if (!found) return;
     await app.run(() => app.loadAisles());
+    const { name } = found.item;
+    // The choice made before ('' = automatic), to put back on u.
+    const was = engine.state.overrides[found.item.key] || '';
+    const set = (aisleId, label) => app.undoable(label, () => api.shopping.setAisle(name, aisleId), () => api.shopping.setAisle(name, was));
     const choices = app.state.aisles.map((a) => ({
       label: a.name,
       selected: a.id === found.group.aisle_id,
-      run: async () => {
-        if (await app.run(() => api.shopping.setAisle(found.item.name, a.id))) await app.refresh();
-      },
+      run: () => set(a.id, `${name} moved to ${a.name}`),
     }));
     openMenu(anchor, [
       ...choices,
       'separator',
-      { label: 'Automatic', hint: 'forget my choice', run: async () => {
-        if (await app.run(() => api.shopping.setAisle(found.item.name, ''))) await app.refresh();
-      } },
-    ], { title: `Aisle for ${found.item.name}` });
+      { label: 'Automatic (forget my choice)', run: () => set('', `${name} back to its automatic aisle`) },
+    ], { title: `Aisle for ${name}` });
   }
 
   async function finish() {
@@ -110,13 +117,33 @@ export function shoppingView(app) {
         app.undoable('Aisles reordered', () => reorder(ids), () => reorder(before));
       },
     });
+    // The dialog redraws after a change or its undo (the Undo toast works while it is open).
+    const after = async () => {
+      await app.run(() => app.loadAisles());
+      draw();
+    };
     const rename = async (a) => {
       const name = await promptDialog('Rename aisle', { value: a.name });
-      if (name && name !== a.name && await app.run(() => api.aisles.rename(a.id, name))) await reload();
+      if (!name || name === a.name) return;
+      const was = a.name;
+      app.undoable(`Aisle renamed to “${name}”`, () => api.aisles.rename(a.id, name), () => api.aisles.rename(a.id, was), { after });
     };
     const remove = async (a) => {
-      if (!(await confirmDialog('Delete aisle', `Items in “${a.name}” go back to their automatic aisle.`, { okText: 'Delete' }))) return;
-      if (await app.run(() => api.aisles.remove(a.id))) await reload();
+      if (a.key) {
+        // A built-in aisle keeps its automatic matching only while it exists:
+        // recreating it would not give that back, so this one is not undoable.
+        const ok = await confirmDialog('Delete aisle', `“${a.name}” is a built-in aisle. This cannot be undone: its ingredients will no longer be placed there automatically.`, { okText: 'Delete' });
+        if (ok && await app.run(() => api.aisles.remove(a.id))) await reload();
+        return;
+      }
+      // A custom aisle comes back with its place and the choices made into it.
+      const order = app.state.aisles.map((x) => x.id);
+      const chosen = Object.entries(engine.state.overrides).filter(([, id]) => id === a.id).map(([norm]) => norm);
+      app.undoable(`Deleted aisle “${a.name}”`, () => api.aisles.remove(a.id), async () => {
+        await api.aisles.create(a.name, a.id);
+        await api.aisles.reorder(order);
+        for (const norm of chosen) await api.shopping.setAisle(norm, a.id);
+      }, { undone: `Restored aisle “${a.name}”`, after });
     };
     function draw() {
       list.replaceChildren(...app.state.aisles.map((a) => h('div', { class: 'aisle-row', dataset: { key: a.id } },
@@ -135,7 +162,7 @@ export function shoppingView(app) {
         h('button', { type: 'button', class: 'button', onclick: () => modal.close() }, 'Done'),
         h('button', { type: 'button', class: 'button primary', onclick: async () => {
           const name = await promptDialog('New aisle', { okText: 'Add' });
-          if (name && await app.run(() => api.aisles.create(name))) await reload();
+          if (name) app.undoable(`Aisle “${name}” added`, () => api.aisles.create(name), (created) => api.aisles.remove(created.id), { after });
         } }, icon('plus'), 'Add aisle'),
       ],
     });

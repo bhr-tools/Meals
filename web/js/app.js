@@ -169,25 +169,35 @@ class App {
   }
 
   /**
-   * Runs an action that u can undo: fn does it, undoFn puts things back.
-   * The entry is pushed first (kit/undo.js), and dropped if fn fails.
-   * Resolves to true when fn succeeded.
+   * Runs an action that u can undo: fn does it (through the sync engine, so
+   * it is applied here at once), undoFn(value) puts things back with the
+   * inverse change, value being what fn returned. The entry is pushed first
+   * (kit/undo.js), and dropped if fn fails. `quiet` keeps the Undo toast out
+   * (u still works); `after` runs once the views are reloaded, by the action
+   * and by its undo (a dialog open meanwhile redraws itself there).
+   * Resolves to what fn returned (true when nothing), or false on failure.
    */
-  async undoable(label, fn, undoFn) {
+  async undoable(label, fn, undoFn, { quiet = false, undone, after } = {}) {
+    let value;
     const entry = this.undos.push({
       label,
+      undone,
       undo: async () => {
-        if ((await this.run(async () => { await undoFn(); return true; })) === undefined) return false;
+        if ((await this.run(async () => { await undoFn(value); return true; })) === undefined) return false;
         await this.refresh();
+        await after?.();
         return true;
       },
-    });
-    if ((await this.run(async () => { await fn(); return true; })) === undefined) {
+    }, { quiet });
+    const done = await this.run(async () => ({ value: await fn() }));
+    if (!done) {
       entry.cancel();
       return false;
     }
+    value = done.value;
     await this.refresh();
-    return true;
+    await after?.();
+    return value ?? true;
   }
 
   // -------------------------------------------------------------------------
@@ -241,7 +251,10 @@ class App {
     this.renderNav();
     $('view-title').textContent = view.title;
     $('view-title').append(view.subtitle ? h('span', { class: 'view-sub' }, view.subtitle()) : '');
-    clear($('header-actions')).append(...view.actions());
+    const actions = view.actions();
+    clear($('header-actions')).append(...actions);
+    // Phone: these buttons are a bar above the tab bar, in thumb reach (D7).
+    document.body.classList.toggle('has-bar', actions.some((a) => !a.classList.contains('desktop-only')));
     // Phone: the view's + is a round button at the bottom right (D7).
     const fab = $('fab');
     fab.hidden = !view.fab;
